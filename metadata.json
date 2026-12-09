@@ -1,0 +1,6 @@
+{
+  "name": "Venture.OS",
+  "description": "Simulador estratégico de gestão empresarial com economia calibrada, progressão de sede física, guerra de mercado e finanças corporativas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

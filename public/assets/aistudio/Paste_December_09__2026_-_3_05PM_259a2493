@@ -1,0 +1,1130 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  Terminal, BarChart3, Globe, Mail, Zap, Settings, 
+  ChevronRight, TrendingUp, Building2, Users, ChevronDown, Check, X,
+  TrendingDown, Activity, Sparkles, Server,
+  Play, Pause, Box, Briefcase, Cpu, UserPlus, AlertTriangle, ShieldCheck,
+  Landmark, Receipt, Skull, ShoppingCart, AlertCircle, RefreshCcw,
+  Crosshair, Lock, Unlock, Percent, Target
+} from 'lucide-react';
+import { 
+  AreaChart, Area, XAxis, Tooltip, ResponsiveContainer 
+} from 'recharts';
+
+// --- Tokens do Design System (Apple HIG Dark Mode) ---
+const theme = {
+  bgCanvas: 'bg-[#0A0A0C]',
+  materialTranslucent: 'bg-[#1C1C1E]/[0.65] backdrop-blur-[24px] backdrop-saturate-[180%]',
+  surfaceElevated: 'bg-[#1C1C1E] border border-[rgba(255,255,255,0.08)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]',
+  accent: '#0A84FF',
+  textPrimary: 'text-white',
+  textSecondary: 'text-[#EBEBF5]/60', 
+};
+
+// --- Configurações de Motion (Física de Mola / Spring) ---
+const springTap = { type: 'spring', stiffness: 500, damping: 30 };
+const springLayout = { type: 'spring', stiffness: 400, damping: 32 };
+const fadeTransition = { duration: 0.2 };
+
+const formatBRL = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(val);
+
+// --- COMPONENTE DESACOPLADO ---
+const MotionButton = ({ children, onClick, type = "button", className = "", variant = "primary", disabled = false }) => {
+  const baseStyle = "flex items-center justify-center space-x-2 font-medium rounded-xl transition-all duration-200 outline-none";
+  const variants = {
+    primary: `bg-[#0A84FF] text-white py-3 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]`,
+    secondary: `${theme.surfaceElevated} text-white py-2 px-4`,
+    danger: `bg-[#FF453A] text-white py-2 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]`,
+  };
+  
+  return (
+    <motion.button 
+      type={type}
+      onClick={disabled ? undefined : onClick}
+      whileHover={disabled ? {} : { filter: variant === 'secondary' ? "brightness(1)" : "brightness(1.15)" }}
+      whileTap={disabled ? {} : { scale: 0.97 }}
+      transition={springTap}
+      className={`
+        ${baseStyle} ${variants[variant]} ${className} 
+        ${disabled ? 'opacity-40 cursor-not-allowed grayscale-[30%]' : variant === 'secondary' ? 'hover:bg-[#2C2C2E]' : ''}
+      `}
+      disabled={disabled}
+    >
+      {children}
+    </motion.button>
+  );
+};
+
+export default function VentureOS() {
+  const [gameState, setGameState] = useState('onboarding'); // onboarding, playing, gameover
+  const [onboardingStep, setOnboardingStep] = useState(0); 
+  
+  const [companyName, setCompanyName] = useState('');
+  const [businessModel, setBusinessModel] = useState(''); 
+  const [category, setCategory] = useState('');
+  
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [expandedEmailId, setExpandedEmailId] = useState(null);
+  const [isPaused, setIsPaused] = useState(false);
+  
+  // --- FASE 1: Motor Econômico Submundo Financeiro (Estado Unificado) ---
+  const [game, setGame] = useState({
+    day: 1,
+    cash: 50000,
+    reputation: 100,
+    price: 0,
+    demandBase: 0,
+    employees: 0,
+    aiAgents: 0,
+    supplier: 'premium', 
+    stock: 100,
+    dailyExpenses: 600,
+    lastProfit: 0,
+    history: Array.from({ length: 7 }, (_, i) => ({ time: `Dia ${i - 6}`, revenue: 0 })),
+    
+    // Submundo / Financeiro
+    bills: [],
+    accruedTaxes: 0,
+    taxPolicy: 'legal', // 'legal' | 'partial' | 'evasion'
+    taxEvasionRisk: 0,
+    totalEvaded: 0,
+    loanStrikes: 0,
+    gameOverReason: null,
+    stockAlertSent: false,
+    
+    // Guerra de Mercado (Fase 2)
+    territories: {
+      local: { id: 'local', name: 'Mercado Local', multiplier: 1.0, unlocked: true, shares: { player: 20, megacorp: 10, vortex: 20, localpro: 50 }, dumping: false, cost: 5000 },
+      regional: { id: 'regional', name: 'Mercado Regional', multiplier: 2.6, unlocked: false, shares: { player: 0, megacorp: 30, vortex: 30, localpro: 40 }, dumping: false, cost: 20000 },
+      nacional: { id: 'nacional', name: 'Mercado Nacional', multiplier: 6.6, unlocked: false, shares: { player: 0, megacorp: 60, vortex: 30, localpro: 10 }, dumping: false, cost: 80000 },
+      global: { id: 'global', name: 'Mercado Global', multiplier: 16.6, unlocked: false, shares: { player: 0, megacorp: 75, vortex: 25, localpro: 0 }, dumping: false, cost: 250000 }
+    },
+    pendingRevenges: [],
+
+    // Inbox
+    emails: [
+      {
+        id: 1, sender: 'Nexus Capital (IA)', avatar: 'NC', avatarColor: 'bg-indigo-600',
+        time: '08:00', subject: 'Expectativas da Diretoria',
+        snippet: 'CEO, alocamos os R$ 50 mil iniciais. Gira esse caixa...',
+        body: 'CEO, alocamos os R$ 50 mil iniciais em conta. Recomendamos forte cautela com o uso exclusivo de Inteligência Artificial sem supervisão humana — o risco de alucinação pode destruir sua Reputação. Além disso, acompanhe a aba Financeiro: impostos e folha não são mais automáticos.',
+        read: false
+      }
+    ]
+  });
+
+  // CORREÇÃO: Passando `day` por parâmetro para evitar o bug do closure (Dia 1)
+  const createEmail = (subject, body, currentDay, sender = 'Sistema', avatar = 'SYS', color = 'bg-gray-600') => ({
+    id: Date.now() + Math.random(),
+    sender, avatar, avatarColor: color,
+    time: `Dia ${currentDay}`,
+    subject, snippet: body.substring(0, 45) + '...', body,
+    read: false
+  });
+
+  // CORREÇÃO: Efeito separado para o Game Over para evitar quebra de UI
+  useEffect(() => {
+    if (game.gameOverReason) {
+      setGameState('gameover');
+    }
+  }, [game.gameOverReason]);
+
+  // Loop do Tempo Estratégico (1s = 1 dia)
+  useEffect(() => {
+    if (gameState !== 'playing' || isPaused) return;
+
+    const interval = setInterval(() => {
+      setGame(prev => {
+        if (prev.gameOverReason) return prev;
+
+        let next = { 
+          ...prev, 
+          history: [...prev.history], 
+          emails: [...prev.emails], 
+          bills: [...prev.bills],
+          territories: {
+            local: { ...prev.territories.local, shares: { ...prev.territories.local.shares } },
+            regional: { ...prev.territories.regional, shares: { ...prev.territories.regional.shares } },
+            nacional: { ...prev.territories.nacional, shares: { ...prev.territories.nacional.shares } },
+            global: { ...prev.territories.global, shares: { ...prev.territories.global.shares } }
+          }
+        };
+        
+        // --- PROCESSAMENTO DA GUERRA DE MERCADO ---
+        // 1. Revides da IA (Contra-ataque)
+        next.pendingRevenges.forEach(rev => {
+          let t = next.territories[rev.territory];
+          let actualSteal = Math.min(5, t.shares.player);
+          if (actualSteal > 0) {
+            t.shares.player -= actualSteal;
+            t.shares[rev.corp] += actualSteal;
+            next.emails.unshift(createEmail('Retaliação de Mercado', `A ${rev.corp.toUpperCase()} reagiu à sua agressão e recuperou ${actualSteal}% de Market Share no ${t.name} através de uma campanha de marketing difamatória.`, next.day, rev.corp.toUpperCase(), rev.corp.substring(0,2).toUpperCase(), 'bg-[#FF453A]'));
+          }
+        });
+        next.pendingRevenges = [];
+
+        // 2. Dumping e Desbloqueios de Território
+        const tKeys = ['local', 'regional', 'nacional', 'global'];
+        tKeys.forEach((key, index) => {
+          let t = next.territories[key];
+          
+          // Desbloqueio progressivo
+          if (index > 0 && !t.unlocked) {
+            let prevT = next.territories[tKeys[index - 1]];
+            if (prevT.shares.player >= 60) {
+              t.unlocked = true;
+              next.emails.unshift(createEmail('Novo Mercado Desbloqueado', `Parabéns! Dominamos 60% do mercado anterior. O ${t.name} acaba de ser desbloqueado para operações.`, next.day, 'Diretoria', 'DIR', 'bg-[#32D74B]'));
+            }
+          }
+
+          // Guerra de Preços (Dumping: Rouba 2% do líder por dia)
+          if (t.unlocked && t.dumping) {
+            let highestCorp = 'megacorp';
+            let highestShare = -1;
+            ['megacorp', 'vortex', 'localpro'].forEach(corp => {
+              if (t.shares[corp] > highestShare) {
+                highestShare = t.shares[corp];
+                highestCorp = corp;
+              }
+            });
+            let steal = Math.min(2, highestShare);
+            if (steal > 0) {
+              t.shares[highestCorp] -= steal;
+              t.shares.player += steal;
+            }
+          }
+        });
+
+        // --- CÁLCULO DE VENDAS E DEMANDA REAL ---
+        let currentCapacity = 2 + (next.employees * 40) + (next.aiAgents * 150);
+        let currentStock = next.stock;
+        let totalRevenue = 0;
+        let totalSales = 0;
+
+        tKeys.forEach(key => {
+          let t = next.territories[key];
+          if (!t.unlocked) return;
+          
+          // Demanda do território = (Base * Multiplicador) * (% Market Share) * (% Reputação)
+          let tDemandMax = next.demandBase * t.multiplier;
+          let activeDemand = Math.floor(tDemandMax * (t.shares.player / 100) * (next.reputation / 100));
+          
+          // Preço dinâmico no território
+          let tPrice = next.price;
+          if (t.shares.player >= 75) tPrice *= 1.2; // Bônus de Monopólio
+          if (t.dumping) tPrice *= 0.75; // Penalidade de Margem do Dumping
+          
+          let salesHere = 0;
+          if (businessModel === 'produto') {
+            salesHere = Math.min(activeDemand, currentCapacity, currentStock);
+            currentStock -= salesHere;
+          } else {
+            salesHere = Math.min(activeDemand, currentCapacity);
+          }
+          
+          currentCapacity -= salesHere;
+          totalSales += salesHere;
+          totalRevenue += salesHere * tPrice;
+        });
+
+        next.stock = currentStock;
+        let dailyRevenue = totalRevenue;
+        let dailyCost = next.dailyExpenses; 
+
+        const cmv = next.supplier === 'grey' ? 30 : 60;
+
+        // Avisos de Estoque e Logística
+        if (businessModel === 'produto') {
+          if (next.stock === 0 && !next.stockAlertSent) {
+             next.emails.unshift(createEmail('Estoque Zerado!', 'Suas vendas pararam. Vá na aba Operações e compre um novo lote urgente.', next.day, 'Diretor de Ops', 'DO', 'bg-[#FF453A]'));
+             next.stockAlertSent = true;
+          }
+          if (next.day % 7 === 0 && next.supplier === 'grey') {
+             if (Math.random() < 0.20) {
+                const penalty = totalSales * cmv * 3;
+                next.cash -= penalty;
+                next.reputation = Math.max(0, next.reputation - 5);
+                next.emails.unshift(createEmail('Lote Apreendido / Extraviado', `Seu fornecedor offshore falhou. Prejuízo de ${formatBRL(penalty)} em multas contratuais e danos à marca.`, next.day, 'Logística', 'LOG', 'bg-[#FF9F0A]'));
+             }
+          }
+        }
+
+        // Risco Sistêmico da IA
+        if (next.day % 7 === 0 && next.aiAgents > 0 && next.employees === 0) {
+           if (Math.random() < 0.15) {
+              next.reputation = Math.max(0, next.reputation - 15);
+              next.cash -= 2000;
+              next.emails.unshift(createEmail('Falha Crítica na IA', 'A IA alucinou em interações com clientes. Reembolsos emitidos e reputação danificada.', next.day, 'Suporte', 'SUP', 'bg-[#FF453A]'));
+           }
+        }
+
+        // Impostos e Sonegação
+        const taxRates = { legal: 0.18, partial: 0.09, evasion: 0 };
+        const currentTaxRate = taxRates[next.taxPolicy];
+        const taxAmount = dailyRevenue * currentTaxRate;
+        const evadedAmount = dailyRevenue * (0.18 - currentTaxRate);
+
+        next.accruedTaxes += taxAmount;
+        next.totalEvaded += evadedAmount;
+
+        if (next.taxPolicy === 'partial') next.taxEvasionRisk += 0.5;
+        if (next.taxPolicy === 'evasion') next.taxEvasionRisk += 1.5;
+
+        // Geração de Faturas
+        if (next.day % 15 === 0 && next.accruedTaxes > 0) {
+           next.bills.push({ id: Date.now() + Math.random(), type: 'tax', amount: next.accruedTaxes, dueDay: next.day + 5, daysOverdue: 0, label: 'Impostos (DAS/DARF)' });
+           next.accruedTaxes = 0;
+        }
+
+        if (next.day % 30 === 0) {
+           let payroll = (next.employees * 4000) + (next.aiAgents * 600);
+           if (payroll > 0) {
+              next.bills.push({ id: Date.now() + Math.random(), type: 'payroll', amount: payroll, dueDay: next.day + 5, daysOverdue: 0, label: 'Folha de Pagamento' });
+           }
+
+           if (Math.random() * 100 < next.taxEvasionRisk) {
+              let fine = next.totalEvaded * 1.5;
+              next.bills.push({ id: Date.now() + Math.random(), type: 'fine', amount: fine, dueDay: next.day + 5, daysOverdue: 0, label: 'Multa Receita Federal' });
+              next.emails.unshift(createEmail('Autuação Fiscal!', `A Receita Federal descobriu irregularidades nas suas declarações. Multa aplicada: ${formatBRL(fine)}.`, next.day, 'Receita Federal', 'RFB', 'bg-[#FF453A]'));
+              next.taxEvasionRisk = 0;
+              next.totalEvaded = 0;
+           }
+        }
+
+        // Processamento de Atrasos
+        next.bills = next.bills.map(b => {
+           let updated = { ...b };
+           if (next.day > updated.dueDay) {
+              updated.daysOverdue += 1;
+              let interestRate = updated.type === 'shark' ? 0.04 : 0.02;
+              updated.amount = updated.amount * (1 + interestRate);
+
+              if (updated.daysOverdue % 5 === 0 && updated.type === 'payroll') {
+                 if (Math.random() < 0.35) {
+                    next.cash -= 12000;
+                    next.emails.unshift(createEmail('Processo Trabalhista!', 'Bloqueio judicial em conta de R$ 12.000 devido a atraso crônico de salários.', next.day, 'Justiça do Trabalho', 'TRT', 'bg-[#FF453A]'));
+                 }
+              }
+              if (updated.daysOverdue % 7 === 0 && updated.type === 'shark') {
+                 if (Math.random() < 0.30) {
+                    next.cash -= 8000;
+                    next.loanStrikes += 1;
+                    next.emails.unshift(createEmail('Aviso do Agiota', 'Nossos "cobradores" fizeram uma visita. R$ 8.000 em danos materiais.', next.day, 'Cobra', 'COB', 'bg-black'));
+                 }
+              }
+           }
+           return updated;
+        });
+
+        // Fechamento de Caixa
+        const netProfit = dailyRevenue - dailyCost;
+        next.cash += netProfit;
+
+        if (next.reputation < 100 && next.day % 7 === 0) {
+           next.reputation = Math.min(100, next.reputation + 1);
+        }
+
+        // Condições de Derrota (sem setGameState aqui)
+        if (next.cash < -10000) {
+           next.gameOverReason = 'Falência decretada. Seu caixa atingiu o limite negativo suportável.';
+        } else if (next.loanStrikes >= 2) {
+           next.gameOverReason = 'O Agiota tomou o controle da sua empresa à força. Fim da linha.';
+        }
+
+        return {
+          ...next,
+          day: next.day + 1,
+          lastProfit: netProfit,
+          history: [...next.history.slice(1), { time: `Dia ${next.day}`, revenue: dailyRevenue }]
+        };
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [gameState, isPaused, businessModel]);
+
+  const handleNextStep = (e) => {
+    e?.preventDefault();
+    if (onboardingStep === 0 && companyName) setOnboardingStep(1);
+    // Passo 1 agora vai direto no onClick do botão
+  };
+
+  const handleStartGame = (catData) => {
+    setCategory(catData.name);
+    setGame(prev => ({
+      ...prev,
+      price: catData.price,
+      demandBase: catData.demandBase
+    }));
+    setGameState('playing');
+  };
+
+  const buyAsset = (type) => {
+    if (type === 'employee' && game.cash >= 1500) {
+      setGame(prev => ({ ...prev, cash: prev.cash - 1500, employees: prev.employees + 1 }));
+    } else if (type === 'ai' && game.cash >= 35000) {
+      setGame(prev => ({ ...prev, cash: prev.cash - 35000, aiAgents: prev.aiAgents + 1 }));
+    }
+  };
+
+  const buyStockBatch = () => {
+    const cmv = game.supplier === 'grey' ? 30 : 60;
+    const cost = 200 * cmv;
+    if (game.cash >= cost) {
+      setGame(prev => ({ ...prev, cash: prev.cash - cost, stock: prev.stock + 200, stockAlertSent: false }));
+    }
+  };
+
+  const toggleSupplier = (type) => setGame(prev => ({ ...prev, supplier: type }));
+  const changeTaxPolicy = (policy) => setGame(prev => ({ ...prev, taxPolicy: policy }));
+
+  const getLoan = () => {
+    setGame(prev => ({
+      ...prev,
+      cash: prev.cash + 25000,
+      bills: [...prev.bills, { id: Date.now(), type: 'shark', amount: 31250, dueDay: prev.day + 15, daysOverdue: 0, label: 'Dívida (Agiota)' }]
+    }));
+  };
+
+  const payBill = (id, amount) => {
+    if (game.cash >= amount) {
+      setGame(prev => ({
+        ...prev,
+        cash: prev.cash - amount,
+        bills: prev.bills.filter(b => b.id !== id)
+      }));
+    }
+  };
+
+  const toggleEmail = (id) => {
+    setExpandedEmailId(prev => (prev === id ? null : id));
+    setGame(prev => ({
+      ...prev,
+      emails: prev.emails.map(e => e.id === id ? { ...e, read: true } : e)
+    }));
+  };
+
+  // --- AÇÕES DA GUERRA DE MERCADO ---
+  const invadeTerritory = (tKey) => {
+    setGame(prev => {
+      const t = prev.territories[tKey];
+      if (prev.cash < t.cost || !t.unlocked) return prev;
+
+      let next = { ...prev, cash: prev.cash - t.cost, territories: { ...prev.territories, [tKey]: { ...t, shares: { ...t.shares } } } };
+      let nt = next.territories[tKey];
+
+      // Acha o maior rival
+      let victim = 'megacorp';
+      let highest = -1;
+      ['megacorp', 'vortex', 'localpro'].forEach(corp => {
+        if (nt.shares[corp] > highest) { highest = nt.shares[corp]; victim = corp; }
+      });
+
+      // Rouba 8 a 15%
+      let stealAmount = Math.floor(Math.random() * 8) + 8;
+      stealAmount = Math.min(stealAmount, nt.shares[victim]);
+      
+      nt.shares[victim] -= stealAmount;
+      nt.shares.player += stealAmount;
+
+      // Chance de Retaliação (35% se for MegaCorp ou Vortex)
+      if (['megacorp', 'vortex'].includes(victim) && Math.random() < 0.35) {
+        next.pendingRevenges = [...next.pendingRevenges, { corp: victim, territory: tKey }];
+      }
+
+      return next;
+    });
+  };
+
+  const toggleDumping = (tKey) => {
+    setGame(prev => ({
+      ...prev,
+      territories: {
+        ...prev.territories,
+        [tKey]: { ...prev.territories[tKey], dumping: !prev.territories[tKey].dumping }
+      }
+    }));
+  };
+
+  const valuation = game.cash + (game.lastProfit > 0 ? (game.lastProfit * 100) : 0);
+  const profitColor = game.lastProfit >= 0 ? 'text-[#32D74B]' : 'text-[#FF453A]';
+  const capacityTotal = 2 + (game.employees * 40) + (game.aiAgents * 150);
+  const unreadEmails = game.emails.filter(e => !e.read).length;
+  const hasSharkLoan = game.bills.some(b => b.type === 'shark');
+
+  const resetGame = () => window.location.reload();
+
+  return (
+    <div className={`min-h-screen ${theme.bgCanvas} text-white font-sans apple-font flex overflow-hidden selection:bg-[#0A84FF]/30`}>
+      <style dangerouslySetInnerHTML={{__html: `
+        .apple-font { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.25); }
+      `}} />
+
+      {/* MODAL GAME OVER */}
+      <AnimatePresence>
+        {gameState === 'gameover' && (
+          <motion.div 
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            className="absolute inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }}
+              className={`${theme.surfaceElevated} p-8 rounded-2xl max-w-md w-full text-center border-[#FF453A]/30`}
+            >
+              <div className="w-16 h-16 bg-[#FF453A]/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Skull size={32} className="text-[#FF453A]" />
+              </div>
+              <h2 className="text-2xl font-bold mb-2">Empresa Liquidada</h2>
+              <p className="text-[#EBEBF5]/70 mb-8">{game.gameOverReason}</p>
+              <MotionButton onClick={resetGame} variant="primary" className="w-full">
+                Começar Nova Empresa
+              </MotionButton>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {gameState === 'onboarding' ? (
+        <div className="w-full flex items-center justify-center p-4">
+          <AnimatePresence mode="wait">
+            <motion.div 
+              key={`step-${onboardingStep}`}
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: -10 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className={`w-full max-w-xl ${theme.surfaceElevated} rounded-2xl p-8`}
+            >
+              <div className="flex items-center space-x-3 mb-8">
+                <div className="w-10 h-10 bg-[#0A84FF] rounded-xl flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
+                  <Terminal className="text-white" size={20} />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-semibold tracking-tight">Venture.OS</h1>
+                  <p className="text-sm text-[#EBEBF5]/60">Registro de Entidade (Passo {onboardingStep + 1} de 3)</p>
+                </div>
+              </div>
+              
+              {onboardingStep === 0 && (
+                <form onSubmit={handleNextStep} className="space-y-6">
+                  <div className="space-y-2 group">
+                    <label className="text-sm font-medium text-[#EBEBF5]/60 group-focus-within:text-[#0A84FF] transition-colors duration-200">
+                      Razão Social / Nome da Startup
+                    </label>
+                    <input 
+                      type="text" required autoFocus value={companyName} onChange={(e) => setCompanyName(e.target.value)}
+                      className="w-full bg-[#000000] border border-[rgba(255,255,255,0.1)] rounded-xl px-4 py-3 text-white placeholder-[#EBEBF5]/30 focus:outline-none focus:border-[#0A84FF] focus:ring-[4px] focus:ring-[#0A84FF]/25 transition-all duration-200"
+                      placeholder="Ex: Nexus Corp, CyberDynamics..."
+                    />
+                  </div>
+                  <MotionButton type="submit" className="w-full mt-4">
+                    <span>Continuar</span> <ChevronRight size={18} />
+                  </MotionButton>
+                </form>
+              )}
+
+              {onboardingStep === 1 && (
+                <div className="space-y-6">
+                  <p className="text-sm font-medium text-[#EBEBF5]/60">Selecione o Macro-Modelo de Operação</p>
+                  <div className="grid grid-cols-2 gap-4">
+                    {[
+                      { id: 'produto', title: 'Produto Físico', icon: Box, desc: 'Envolve estoque, CMV, risco de cadeia de suprimentos e alto volume.' },
+                      { id: 'servico', title: 'Serviço / Digital', icon: Briefcase, desc: 'Focado em pessoas e software, margem alta, risco de churn e mão de obra cara.' }
+                    ].map(mod => (
+                      <motion.button
+                        key={mod.id}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => { setBusinessModel(mod.id); setOnboardingStep(2); }}
+                        className={`${theme.surfaceElevated} p-5 rounded-xl text-left hover:bg-[#2C2C2E] transition-colors outline-none`}
+                      >
+                        <mod.icon size={28} className="text-[#0A84FF] mb-3" />
+                        <h3 className="font-semibold text-lg mb-1">{mod.title}</h3>
+                        <p className="text-xs text-[#EBEBF5]/60 leading-relaxed">{mod.desc}</p>
+                      </motion.button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {onboardingStep === 2 && (
+                <div className="space-y-6">
+                  <p className="text-sm font-medium text-[#EBEBF5]/60">Especifique o Nicho de Mercado</p>
+                  <div className="grid grid-cols-2 gap-4">
+                    {businessModel === 'produto' ? (
+                      <>
+                        <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => handleStartGame({ name: 'E-commerce Eletrônicos', price: 200, demandBase: 120 })} className={`${theme.surfaceElevated} p-5 rounded-xl text-left hover:bg-[#2C2C2E] outline-none`}>
+                          <h3 className="font-semibold mb-1">E-commerce Tech</h3>
+                          <p className="text-xs text-[#EBEBF5]/60">Ticket R$ 200 • Alto Giro</p>
+                        </motion.button>
+                        <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => handleStartGame({ name: 'Alimentos Artesanais', price: 90, demandBase: 300 })} className={`${theme.surfaceElevated} p-5 rounded-xl text-left hover:bg-[#2C2C2E] outline-none`}>
+                          <h3 className="font-semibold mb-1">Alimentos Artesanais</h3>
+                          <p className="text-xs text-[#EBEBF5]/60">Ticket R$ 90 • Giro Massivo</p>
+                        </motion.button>
+                      </>
+                    ) : (
+                      <>
+                        <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => handleStartGame({ name: 'Agência de Marketing', price: 150, demandBase: 60 })} className={`${theme.surfaceElevated} p-5 rounded-xl text-left hover:bg-[#2C2C2E] outline-none`}>
+                          <h3 className="font-semibold mb-1">Agência de Marketing</h3>
+                          <p className="text-xs text-[#EBEBF5]/60">Ticket Diário R$ 150 • Intenso em RH</p>
+                        </motion.button>
+                        <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => handleStartGame({ name: 'Software House / SaaS', price: 400, demandBase: 30 })} className={`${theme.surfaceElevated} p-5 rounded-xl text-left hover:bg-[#2C2C2E] outline-none`}>
+                          <h3 className="font-semibold mb-1">SaaS Corporativo</h3>
+                          <p className="text-xs text-[#EBEBF5]/60">Ticket Diário R$ 400 • Vendas Complexas</p>
+                        </motion.button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      ) : (
+        <>
+          {/* --- SIDEBAR --- */}
+          <aside className={`w-64 flex flex-col z-20 shrink-0 border-r border-[rgba(255,255,255,0.08)] ${theme.materialTranslucent}`}>
+            <div className="p-6 flex items-center space-x-3 mb-2">
+              <div className="w-8 h-8 bg-[#0A84FF] rounded-lg flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] shrink-0">
+                <Building2 className="text-white" size={16} />
+              </div>
+              <div className="overflow-hidden">
+                <h2 className="font-semibold text-sm truncate">{companyName}</h2>
+                <p className="text-[11px] text-[#EBEBF5]/60 truncate">{category}</p>
+              </div>
+            </div>
+
+            <nav className="flex-1 px-3 space-y-1 relative">
+              {[
+                { id: 'dashboard', icon: BarChart3, label: 'Visão Geral' },
+                { id: 'upgrades', icon: Zap, label: 'Operações' },
+                { id: 'finance', icon: Landmark, label: 'Financeiro', badge: game.bills.length > 0 ? game.bills.length : null },
+                { id: 'market', icon: Globe, label: 'Mercado' },
+                { id: 'inbox', icon: Mail, label: 'Caixa de Entrada', badge: unreadEmails > 0 ? unreadEmails : null }
+              ].map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id} onClick={() => setActiveTab(item.id)}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg outline-none relative group"
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeTabIndicator"
+                        className="absolute inset-0 bg-[#1C1C1E] border border-[rgba(255,255,255,0.08)] shadow-sm rounded-lg"
+                        transition={springLayout}
+                      />
+                    )}
+                    <div className={`flex items-center space-x-3 relative z-10 transition-colors duration-200 ${isActive ? 'text-white' : 'text-[#EBEBF5]/60 group-hover:text-white'}`}>
+                      <item.icon size={18} />
+                      <span className="text-sm font-medium">{item.label}</span>
+                    </div>
+                    {item.badge && (
+                      <span className="relative z-10 bg-[#FF453A] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+
+          {/* --- ÁREA PRINCIPAL --- */}
+          <main className="flex-1 flex flex-col h-screen relative bg-[#0A0A0C]">
+            <div className="flex-1 overflow-y-auto relative z-10">
+              
+              {/* HEADER (Vidro Real, sticky) */}
+              <header className={`sticky top-0 h-[72px] px-8 flex items-center justify-between z-50 border-b border-[rgba(255,255,255,0.08)] ${theme.materialTranslucent}`}>
+                
+                {/* Controles de Tempo */}
+                <div className="flex items-center space-x-6 mr-6 border-r border-[rgba(255,255,255,0.1)] pr-6">
+                   <div className="flex items-center space-x-3">
+                      <motion.button 
+                        whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
+                        onClick={() => setIsPaused(!isPaused)}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center border border-[rgba(255,255,255,0.1)] ${isPaused ? 'bg-[#FF453A]/20 text-[#FF453A]' : 'bg-[#32D74B]/20 text-[#32D74B]'} transition-colors`}
+                      >
+                        {isPaused ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+                      </motion.button>
+                      <div>
+                        <p className="text-[10px] font-bold text-[#EBEBF5]/60 uppercase tracking-wider mb-0.5">Tempo Real</p>
+                        <p className="text-sm font-medium tabular-nums">Dia {game.day}</p>
+                      </div>
+                   </div>
+                </div>
+
+                <div className="flex space-x-12 flex-1">
+                  <div>
+                    <p className="text-[10px] font-medium text-[#EBEBF5]/60 uppercase tracking-wider mb-0.5">Caixa (Liquidez)</p>
+                    <p className={`text-xl font-semibold tabular-nums ${game.cash < 0 ? 'text-[#FF453A]' : ''}`}>{formatBRL(game.cash)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-medium text-[#EBEBF5]/60 uppercase tracking-wider mb-0.5">L. Líquido / Dia</p>
+                    <p className={`text-lg font-medium tabular-nums flex items-baseline ${profitColor}`}>
+                      {game.lastProfit >= 0 ? '+' : ''}{formatBRL(game.lastProfit)}
+                    </p>
+                  </div>
+                  {businessModel === 'produto' && (
+                    <div>
+                      <p className="text-[10px] font-medium text-[#EBEBF5]/60 uppercase tracking-wider mb-0.5">Estoque</p>
+                      <p className={`text-lg font-medium tabular-nums ${game.stock <= 0 ? 'text-[#FF453A]' : 'text-white'}`}>
+                        {game.stock} un
+                      </p>
+                    </div>
+                  )}
+                </div>
+                
+                <div className="flex space-x-8 text-right">
+                  <div>
+                    <p className="text-[10px] font-medium text-[#EBEBF5]/60 uppercase tracking-wider mb-0.5">Valuation (Est.)</p>
+                    <p className="text-lg font-medium text-[#0A84FF] tabular-nums">{formatBRL(valuation)}</p>
+                  </div>
+                </div>
+              </header>
+
+              {/* CONTEÚDO DAS ABAS */}
+              <div className="p-8">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeTab}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={fadeTransition}
+                    className="max-w-5xl mx-auto h-full"
+                  >
+                    
+                    {/* === ABA: VISÃO GERAL === */}
+                    {activeTab === 'dashboard' && (
+                      <div className="space-y-6">
+                        <h3 className="text-xl font-medium tracking-tight">Desempenho Geral</h3>
+                        
+                        <div className="grid grid-cols-3 gap-6">
+                          {[{ label: 'Reputação da Marca', val: `${game.reputation}%`, icon: ShieldCheck, color: game.reputation > 70 ? '#32D74B' : '#FF453A' },
+                            { label: 'Cap. Atendimento / Dia', val: `${capacityTotal} un`, icon: Users, color: '#0A84FF' },
+                            { label: 'Ticket Médio', val: formatBRL(game.price), icon: Activity, color: '#BF5AF2' }
+                          ].map((kpi, i) => (
+                             <div key={i} className={`${theme.surfaceElevated} rounded-2xl p-5 flex items-center justify-between`}>
+                               <div>
+                                  <p className="text-[11px] text-[#EBEBF5]/60 uppercase tracking-wider mb-1">{kpi.label}</p>
+                                  <p className="text-2xl font-semibold tabular-nums tracking-tight" style={{ color: kpi.color }}>{kpi.val}</p>
+                               </div>
+                               <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: `${kpi.color}20` }}>
+                                  <kpi.icon size={20} style={{ color: kpi.color }} />
+                               </div>
+                             </div>
+                          ))}
+                        </div>
+
+                        {/* Gráfico */}
+                        <div className={`${theme.surfaceElevated} rounded-2xl p-6 h-80 flex flex-col mt-6`}>
+                          <div className="flex items-center justify-between mb-4">
+                             <span className="text-sm font-medium text-[#EBEBF5]/60">Receita Bruta Diária (Últimos 7 dias)</span>
+                          </div>
+                          <div className="flex-1 min-h-0">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <AreaChart data={game.history}>
+                                <defs>
+                                  <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor="#0A84FF" stopOpacity={0.4}/>
+                                    <stop offset="95%" stopColor="#0A84FF" stopOpacity={0}/>
+                                  </linearGradient>
+                                </defs>
+                                <XAxis dataKey="time" stroke="rgba(255,255,255,0.2)" fontSize={11} tickLine={false} axisLine={false} />
+                                <Tooltip 
+                                  contentStyle={{ backgroundColor: '#1C1C1E', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }}
+                                  itemStyle={{ color: '#fff', fontWeight: 500 }}
+                                />
+                                <Area type="monotone" dataKey="revenue" stroke="#0A84FF" strokeWidth={3} fill="url(#colorRevenue)" animationDuration={300} />
+                              </AreaChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* === ABA: OPERAÇÕES === */}
+                    {activeTab === 'upgrades' && (
+                      <div className="space-y-8 max-w-4xl">
+                        
+                        {/* Estoque (Se Produto) */}
+                        {businessModel === 'produto' && (
+                           <div className={`${theme.surfaceElevated} rounded-2xl p-6 flex justify-between items-center border-[rgba(191,90,242,0.3)]`}>
+                              <div className="flex items-center gap-4">
+                                <div className="w-12 h-12 bg-[#BF5AF2]/20 rounded-xl flex items-center justify-center border border-[#BF5AF2]/30">
+                                  <ShoppingCart size={24} className="text-[#BF5AF2]" />
+                                </div>
+                                <div>
+                                  <h4 className="font-medium text-lg text-white mb-1">Reposição de Estoque</h4>
+                                  <p className="text-sm text-[#EBEBF5]/60">Seu estoque atual é de <strong className="text-white">{game.stock} unidades</strong>. Reponha para não travar as vendas.</p>
+                                </div>
+                              </div>
+                              <MotionButton onClick={buyStockBatch} disabled={game.cash < 200 * (game.supplier === 'grey' ? 30 : 60)} variant="primary">
+                                Comprar Lote (+200 un) <br/> <span className="text-xs font-normal">R$ {200 * (game.supplier === 'grey' ? 30 : 60)}</span>
+                              </MotionButton>
+                           </div>
+                        )}
+
+                        {/* Recursos Humanos e Automação */}
+                        <div>
+                          <h3 className="text-xl font-medium tracking-tight mb-4 flex items-center"><Users size={20} className="mr-2 text-[#0A84FF]"/> Força de Trabalho & IA</h3>
+                          <div className="grid grid-cols-2 gap-6">
+                            
+                            {/* Humano */}
+                            <div className={`${theme.surfaceElevated} rounded-2xl p-6 flex flex-col justify-between`}>
+                               <div>
+                                 <div className="flex items-center justify-between mb-4">
+                                   <div className="w-12 h-12 bg-[#2C2C2E] rounded-xl flex items-center justify-center border border-[rgba(255,255,255,0.05)]">
+                                     <UserPlus size={24} className="text-[#32D74B]" />
+                                   </div>
+                                   <span className="text-2xl font-semibold tabular-nums">{game.employees}x</span>
+                                 </div>
+                                 <h4 className="font-medium text-lg text-white mb-1">Operador Humano</h4>
+                                 <p className="text-sm text-[#EBEBF5]/60 mb-4 h-10">Seguro, previne erros críticos. Aumenta capacidade de atendimento.</p>
+                                 <ul className="text-xs space-y-2 mb-6 text-[#EBEBF5]/80">
+                                   <li className="flex justify-between"><span>Capacidade/dia:</span> <span className="font-medium text-white">+40 clientes</span></li>
+                                   <li className="flex justify-between"><span>Salário Base:</span> <span className="font-medium text-[#FF453A]">R$ 4.000 /mês</span></li>
+                                 </ul>
+                               </div>
+                               <MotionButton onClick={() => buyAsset('employee')} disabled={game.cash < 1500} variant="secondary" className="w-full">
+                                 Contratar (R$ 1.500)
+                               </MotionButton>
+                            </div>
+
+                            {/* IA */}
+                            <div className={`${theme.surfaceElevated} rounded-2xl p-6 flex flex-col justify-between border-[rgba(10,132,255,0.3)]`}>
+                               <div>
+                                 <div className="flex items-center justify-between mb-4">
+                                   <div className="w-12 h-12 bg-[#0A84FF]/20 rounded-xl flex items-center justify-center border border-[#0A84FF]/30">
+                                     <Cpu size={24} className="text-[#0A84FF]" />
+                                   </div>
+                                   <span className="text-2xl font-semibold tabular-nums">{game.aiAgents}x</span>
+                                 </div>
+                                 <h4 className="font-medium text-lg text-white mb-1 flex items-center">
+                                   Agente de IA Autônomo
+                                   {game.aiAgents > 0 && game.employees === 0 && (
+                                     <span className="ml-2 group relative">
+                                        <AlertTriangle size={16} className="text-[#FF9F0A]" />
+                                        <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-48 bg-black p-2 text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10 border border-white/10 shadow-xl">
+                                          Aviso: Risco de 15% semanal de alucinação/falha grave sem humanos para supervisionar.
+                                        </div>
+                                     </span>
+                                   )}
+                                 </h4>
+                                 <p className="text-sm text-[#EBEBF5]/60 mb-4 h-10">Altíssima capacidade, mas <strong className="text-[#FF9F0A]">arriscado</strong> sem humanos.</p>
+                                 <ul className="text-xs space-y-2 mb-6 text-[#EBEBF5]/80">
+                                   <li className="flex justify-between"><span>Capacidade/dia:</span> <span className="font-medium text-white">+150 clientes</span></li>
+                                   <li className="flex justify-between"><span>API/Servidor:</span> <span className="font-medium text-[#FF453A]">R$ 600 /mês</span></li>
+                                 </ul>
+                               </div>
+                               <MotionButton onClick={() => buyAsset('ai')} disabled={game.cash < 35000} variant="primary" className="w-full">
+                                 Implantar (R$ 35.000)
+                               </MotionButton>
+                            </div>
+
+                          </div>
+                        </div>
+
+                        {/* Cadeia de Suprimentos */}
+                        {businessModel === 'produto' && (
+                          <div>
+                            <h3 className="text-xl font-medium tracking-tight mb-4 flex items-center mt-8"><Box size={20} className="mr-2 text-[#BF5AF2]"/> Cadeia de Suprimentos (Fornecedor)</h3>
+                            <div className={`${theme.surfaceElevated} rounded-2xl p-1 grid grid-cols-2 gap-1`}>
+                              
+                              <button 
+                                onClick={() => toggleSupplier('grey')}
+                                className={`p-4 rounded-xl text-left transition-all duration-200 outline-none flex items-start gap-4 ${game.supplier === 'grey' ? 'bg-[#2C2C2E] ring-1 ring-white/10' : 'hover:bg-white/5 opacity-60'}`}
+                              >
+                                <div className={`w-4 h-4 rounded-full mt-1 border-2 flex items-center justify-center ${game.supplier === 'grey' ? 'border-[#0A84FF]' : 'border-white/20'}`}>
+                                  {game.supplier === 'grey' && <div className="w-2 h-2 rounded-full bg-[#0A84FF]" />}
+                                </div>
+                                <div>
+                                  <h4 className="font-medium text-white mb-0.5">Fornecedor Cinza (Offshore)</h4>
+                                  <p className="text-xs text-[#EBEBF5]/60 mb-2">CMV: R$ 30/un. Risco de 20% de atraso semanal gerando multa e queda de reputação.</p>
+                                </div>
+                              </button>
+
+                              <button 
+                                onClick={() => toggleSupplier('premium')}
+                                className={`p-4 rounded-xl text-left transition-all duration-200 outline-none flex items-start gap-4 ${game.supplier === 'premium' ? 'bg-[#2C2C2E] ring-1 ring-white/10' : 'hover:bg-white/5 opacity-60'}`}
+                              >
+                                <div className={`w-4 h-4 rounded-full mt-1 border-2 flex items-center justify-center ${game.supplier === 'premium' ? 'border-[#0A84FF]' : 'border-white/20'}`}>
+                                  {game.supplier === 'premium' && <div className="w-2 h-2 rounded-full bg-[#0A84FF]" />}
+                                </div>
+                                <div>
+                                  <h4 className="font-medium text-white mb-0.5">Fornecedor Premium (Local)</h4>
+                                  <p className="text-xs text-[#EBEBF5]/60 mb-2">CMV: R$ 60/un. Totalmente seguro, zero chance de atraso, mas margem apertada.</p>
+                                </div>
+                              </button>
+
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* === ABA: FINANCEIRO (Nova) === */}
+                    {activeTab === 'finance' && (
+                      <div className="space-y-8 max-w-4xl">
+                        
+                        {/* Contas a Pagar */}
+                        <div>
+                          <h3 className="text-xl font-medium tracking-tight mb-4 flex items-center"><Receipt size={20} className="mr-2 text-[#0A84FF]"/> Contas a Pagar (A cada 15/30 dias)</h3>
+                          <div className="space-y-3">
+                            {game.bills.length === 0 ? (
+                              <div className={`${theme.surfaceElevated} rounded-2xl p-8 text-center text-[#EBEBF5]/50`}>
+                                <Check size={32} className="mx-auto mb-3 opacity-50 text-[#32D74B]" />
+                                <p>Nenhuma fatura pendente no momento.</p>
+                              </div>
+                            ) : (
+                              <AnimatePresence>
+                                {game.bills.map(bill => (
+                                  <motion.div 
+                                    key={bill.id}
+                                    initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, scale: 0.95 }}
+                                    className={`${theme.surfaceElevated} rounded-xl p-4 flex items-center justify-between ${bill.daysOverdue > 0 ? 'border-[#FF453A]/50 bg-[#FF453A]/10' : ''}`}
+                                  >
+                                    <div>
+                                      <h4 className="font-medium text-white">{bill.label}</h4>
+                                      <div className="text-xs flex items-center gap-3 mt-1">
+                                        <span className="text-[#EBEBF5]/60">Vencimento: Dia {bill.dueDay}</span>
+                                        {bill.daysOverdue > 0 && (
+                                          <span className="text-[#FF453A] font-bold flex items-center"><AlertCircle size={12} className="mr-1"/> {bill.daysOverdue} dias atrasado (Juros Rolando)</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-6">
+                                      <span className="text-xl font-semibold tabular-nums">{formatBRL(bill.amount)}</span>
+                                      <MotionButton onClick={() => payBill(bill.id, bill.amount)} disabled={game.cash < bill.amount} variant="primary" className="py-2 px-6">
+                                        Pagar
+                                      </MotionButton>
+                                    </div>
+                                  </motion.div>
+                                ))}
+                              </AnimatePresence>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Sonegação Fiscal */}
+                        <div>
+                          <h3 className="text-xl font-medium tracking-tight mb-4 flex items-center mt-8"><RefreshCcw size={20} className="mr-2 text-[#FF9F0A]"/> Política Fiscal</h3>
+                          <div className={`${theme.surfaceElevated} rounded-2xl p-1 grid grid-cols-3 gap-1`}>
+                            {[
+                              { id: 'legal', label: '100% Legal', desc: '18% Imposto. Sem risco.', color: 'text-[#32D74B]' },
+                              { id: 'partial', label: 'Meia Nota', desc: '9% Imposto. Risco moderado.', color: 'text-[#FF9F0A]' },
+                              { id: 'evasion', label: 'Caixa 2 Total', desc: '0% Imposto. Alto risco (150% multa).', color: 'text-[#FF453A]' }
+                            ].map(pol => (
+                              <button 
+                                key={pol.id} onClick={() => changeTaxPolicy(pol.id)}
+                                className={`p-4 rounded-xl text-center transition-all duration-200 outline-none flex flex-col items-center gap-2 ${game.taxPolicy === pol.id ? 'bg-[#2C2C2E] ring-1 ring-white/10' : 'hover:bg-white/5 opacity-60'}`}
+                              >
+                                <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${game.taxPolicy === pol.id ? 'border-[#0A84FF]' : 'border-white/20'}`}>
+                                  {game.taxPolicy === pol.id && <div className="w-2 h-2 rounded-full bg-[#0A84FF]" />}
+                                </div>
+                                <h4 className={`font-medium ${pol.color}`}>{pol.label}</h4>
+                                <p className="text-[10px] text-[#EBEBF5]/60">{pol.desc}</p>
+                              </button>
+                            ))}
+                          </div>
+                          {game.taxEvasionRisk > 0 && (
+                            <p className="text-sm mt-3 text-[#FF9F0A] flex items-center">
+                              <AlertTriangle size={14} className="mr-2" /> Risco atual de autuação pela Receita Federal: {Math.round(game.taxEvasionRisk)}% (Rolado no dia 30).
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Agiota */}
+                        <div>
+                          <h3 className="text-xl font-medium tracking-tight mb-4 flex items-center mt-8 text-[#FF453A]"><Skull size={20} className="mr-2"/> Crédito do Submundo (Agiota)</h3>
+                          <div className={`${theme.surfaceElevated} rounded-2xl p-6 flex justify-between items-center border-[#FF453A]/30 bg-[#FF453A]/5`}>
+                            <div>
+                              <h4 className="font-medium text-lg text-white mb-1">Empréstimo Rápido</h4>
+                              <p className="text-sm text-[#EBEBF5]/60">Receba R$ 25.000 agora. Pague R$ 31.250 em 15 dias (Juros severos). <br/>Atrasos geram "danos físicos" à empresa ou perda total.</p>
+                            </div>
+                            <MotionButton onClick={getLoan} variant="danger" disabled={hasSharkLoan}>
+                              {hasSharkLoan ? 'Dívida Ativa' : 'Pegar R$ 25.000'}
+                            </MotionButton>
+                          </div>
+                        </div>
+
+                      </div>
+                    )}
+
+                    {/* === ABA: MERCADO (FASE 2) === */}
+                    {activeTab === 'market' && (
+                       <div className="space-y-6 max-w-4xl pb-10">
+                         <div className="flex justify-between items-end mb-8">
+                           <div>
+                             <h3 className="text-2xl font-medium tracking-tight mb-1 flex items-center"><Target size={24} className="mr-3 text-[#0A84FF]"/> Controle de Territórios</h3>
+                             <p className="text-sm text-[#EBEBF5]/60">Invista capital para dominar setores. Acima de 75% gera Bônus de Monopólio.</p>
+                           </div>
+                           <div className="flex items-center space-x-4 text-xs font-medium text-[#EBEBF5]/80">
+                              <span className="flex items-center"><div className="w-2 h-2 rounded-full bg-[#0A84FF] mr-1.5"/> Você</span>
+                              <span className="flex items-center"><div className="w-2 h-2 rounded-full bg-[#FF453A] mr-1.5"/> MegaCorp</span>
+                              <span className="flex items-center"><div className="w-2 h-2 rounded-full bg-[#BF5AF2] mr-1.5"/> Vortex</span>
+                              <span className="flex items-center"><div className="w-2 h-2 rounded-full bg-[#FF9F0A] mr-1.5"/> LocalPro</span>
+                           </div>
+                         </div>
+
+                         {Object.values(game.territories).map((t, index) => {
+                           const tDemandMax = game.demandBase * t.multiplier;
+                           const activeDemand = Math.floor(tDemandMax * (t.shares.player / 100) * (game.reputation / 100));
+
+                           return (
+                             <div key={t.id} className={`${theme.surfaceElevated} rounded-2xl overflow-hidden transition-all duration-300 ${!t.unlocked ? 'opacity-50 grayscale' : ''}`}>
+                               {/* Cabeçalho do Card */}
+                               <div className="p-6 border-b border-[rgba(255,255,255,0.05)] flex justify-between items-center bg-black/20">
+                                 <div>
+                                   <div className="flex items-center space-x-3 mb-1">
+                                      <h4 className="text-lg font-semibold text-white flex items-center">
+                                        {!t.unlocked ? <Lock size={16} className="mr-2 text-[#EBEBF5]/60"/> : <Unlock size={16} className="mr-2 text-[#32D74B]"/>}
+                                        {t.name}
+                                      </h4>
+                                      {t.shares.player >= 75 && <span className="bg-[#FFD60A]/20 text-[#FFD60A] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#FFD60A]/30">👑 Monopólio</span>}
+                                   </div>
+                                   <p className="text-sm text-[#EBEBF5]/60">
+                                     {!t.unlocked 
+                                       ? `Desbloqueia ao atingir 60% de domínio no ${Object.values(game.territories)[index - 1]?.name}` 
+                                       : `Demanda Total: ${tDemandMax.toLocaleString()} /dia | Sua fatia: ${activeDemand.toLocaleString()} /dia`}
+                                   </p>
+                                 </div>
+                                 <div className="text-right">
+                                   <p className="text-[10px] uppercase tracking-wider text-[#EBEBF5]/50 mb-0.5">Seu Domínio</p>
+                                   <p className="text-2xl font-bold tabular-nums text-[#0A84FF]">{Math.floor(t.shares.player)}%</p>
+                                 </div>
+                               </div>
+
+                               {/* Barra de Progresso do Market Share */}
+                               <div className="h-4 w-full flex">
+                                 <div style={{ width: `${t.shares.player}%`, transition: 'width 0.5s ease-out' }} className="h-full bg-[#0A84FF]" />
+                                 <div style={{ width: `${t.shares.megacorp}%`, transition: 'width 0.5s ease-out' }} className="h-full bg-[#FF453A]" />
+                                 <div style={{ width: `${t.shares.vortex}%`, transition: 'width 0.5s ease-out' }} className="h-full bg-[#BF5AF2]" />
+                                 <div style={{ width: `${t.shares.localpro}%`, transition: 'width 0.5s ease-out' }} className="h-full bg-[#FF9F0A]" />
+                               </div>
+
+                               {/* Controles de Ação */}
+                               <div className="p-5 flex gap-4">
+                                 <MotionButton 
+                                   onClick={() => invadeTerritory(t.id)} 
+                                   disabled={!t.unlocked || game.cash < t.cost || t.shares.player >= 100} 
+                                   variant="primary" 
+                                   className="flex-1"
+                                 >
+                                   <Crosshair size={18} />
+                                   <span>Campanha de Invasão ({formatBRL(t.cost)})</span>
+                                 </MotionButton>
+                                 
+                                 <motion.button
+                                   onClick={() => t.unlocked && toggleDumping(t.id)}
+                                   disabled={!t.unlocked}
+                                   whileHover={t.unlocked ? { filter: "brightness(1.1)" } : {}}
+                                   whileTap={t.unlocked ? { scale: 0.96 } : {}}
+                                   className={`flex items-center justify-center space-x-2 font-medium rounded-xl transition-colors duration-200 outline-none px-6 border ${t.dumping ? 'bg-[#FF453A]/20 border-[#FF453A]/50 text-[#FF453A]' : 'bg-transparent border-[rgba(255,255,255,0.1)] text-[#EBEBF5]/60 hover:bg-[#2C2C2E]'}`}
+                                 >
+                                   <TrendingDown size={18} />
+                                   <span>Guerra de Preços {t.dumping && '(Ativa)'}</span>
+                                 </motion.button>
+                               </div>
+                               
+                               {t.dumping && (
+                                 <div className="px-6 pb-4 text-[11px] text-[#FF453A] flex items-center">
+                                   <AlertTriangle size={12} className="mr-1"/> Atenção: Seu preço neste território foi cortado em 25%. Você rouba +2% de share do líder por dia.
+                                 </div>
+                               )}
+                             </div>
+                           );
+                         })}
+                       </div>
+                    )}
+
+                    {/* === ABA: INBOX === */}
+                    {activeTab === 'inbox' && (
+                      <div className="space-y-4 max-w-3xl">
+                        <h3 className="text-xl font-medium tracking-tight mb-6 flex items-center justify-between">
+                          Comunicações Criptografadas
+                          {unreadEmails > 0 && <span className="text-sm text-[#FF453A] font-medium">{unreadEmails} não lida(s)</span>}
+                        </h3>
+                        
+                        <AnimatePresence>
+                          {game.emails.map((email) => {
+                            const isExpanded = expandedEmailId === email.id;
+                            return (
+                              <motion.div 
+                                layout
+                                key={email.id}
+                                initial={{ opacity: 0, y: -20, borderRadius: 16 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className={`${theme.surfaceElevated} overflow-hidden cursor-pointer group transition-colors duration-200 ${!isExpanded ? 'hover:bg-[#2C2C2E]' : ''} ${!email.read ? 'border-l-4 border-l-[#0A84FF]' : ''}`}
+                                whileTap={{ scale: isExpanded ? 1 : 0.99 }}
+                                transition={springTap}
+                                onClick={() => toggleEmail(email.id)}
+                              >
+                                <div className="p-5 flex items-start gap-4">
+                                  <div className={`w-10 h-10 rounded-full ${email.avatarColor} flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]`}>
+                                    <span className="font-bold text-white text-sm">{email.avatar}</span>
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex justify-between items-baseline mb-1">
+                                      <h4 className={`font-medium truncate ${!email.read ? 'text-white' : 'text-[#EBEBF5]/70'}`}>{email.sender}</h4>
+                                      <span className="text-xs text-[#EBEBF5]/50 tabular-nums shrink-0 ml-2">{email.time}</span>
+                                    </div>
+                                    <p className={`text-sm font-medium mb-0.5 truncate transition-colors ${isExpanded ? 'text-[#0A84FF]' : !email.read ? 'text-white' : 'text-[#EBEBF5]/70'}`}>{email.subject}</p>
+                                    {!isExpanded && (
+                                      <p className="text-sm text-[#EBEBF5]/50 truncate">{email.snippet}</p>
+                                    )}
+                                  </div>
+                                  
+                                  <motion.div 
+                                    layout
+                                    className={`mt-2 transition-all duration-200 ${isExpanded ? 'text-[#0A84FF] opacity-100' : 'text-[#EBEBF5]/30 opacity-0 group-hover:opacity-100'}`}
+                                    animate={{ rotate: isExpanded ? 180 : 0 }}
+                                  >
+                                    <ChevronDown size={20} />
+                                  </motion.div>
+                                </div>
+
+                                <AnimatePresence>
+                                  {isExpanded && (
+                                    <motion.div
+                                      initial={{ opacity: 0, height: 0 }}
+                                      animate={{ opacity: 1, height: 'auto' }}
+                                      exit={{ opacity: 0, height: 0 }}
+                                      transition={springLayout}
+                                    >
+                                      <div className="px-5 pb-5 pt-2 border-t border-[rgba(255,255,255,0.05)] ml-[4.5rem]">
+                                        <p className="text-sm text-[#EBEBF5]/80 leading-relaxed mb-5">
+                                          {email.body}
+                                        </p>
+                                        <div className="flex space-x-3">
+                                          <MotionButton variant="secondary" className="text-sm" onClick={(e) => { e.stopPropagation(); toggleEmail(email.id); }}>
+                                            Fechar
+                                          </MotionButton>
+                                        </div>
+                                      </div>
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+                              </motion.div>
+                            );
+                          })}
+                        </AnimatePresence>
+                      </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+          </main>
+        </>
+      )}
+    </div>
+  );
+}
