@@ -5,8 +5,10 @@ import {
   AlertTriangle,
   Building,
   Check,
+  Lock,
   Receipt,
   RefreshCcw,
+  ShieldCheck,
   Skull,
 } from 'lucide-react';
 import {
@@ -16,9 +18,15 @@ import {
   TAX_POLICIES,
   TaxPolicyId,
   formatBRL,
+  springLayout,
   theme,
 } from '../data/constants';
-import { GameState } from '../engine/gameLoop';
+import {
+  CfoPaymentMode,
+  CfoPolicyConfig,
+  GameState,
+  hasActiveExecutive,
+} from '../engine/gameLoop';
 import { MotionButton } from './MotionButton';
 
 interface FinanceTabProps {
@@ -26,14 +34,30 @@ interface FinanceTabProps {
   onPayBill: (id: number) => void;
   onChangeTaxPolicy: (policy: TaxPolicyId) => void;
   onTakeCredit: (offer: CreditOffer) => void;
+  onUpdateCfoPolicy: (patch: Partial<CfoPolicyConfig>) => void;
 }
+
+const CFO_MODES: Array<{ id: CfoPaymentMode; title: string; desc: string }> = [
+  {
+    id: 'auto_all',
+    title: 'Automático Total',
+    desc: 'Quita automaticamente todas as faturas no dia do vencimento (respeitando sua reserva).',
+  },
+  {
+    id: 'ceo_approval',
+    title: 'Com Aval do CEO',
+    desc: 'Paga automaticamente apenas Folha e Servidores; Impostos, Bancos, Aluguel e Multas ficam pendentes para seu aval.',
+  },
+];
 
 export const FinanceTab: React.FC<FinanceTabProps> = ({
   game,
   onPayBill,
   onChangeTaxPolicy,
   onTakeCredit,
+  onUpdateCfoPolicy,
 }) => {
+  const hasCFO = hasActiveExecutive(game.employees, 'CFO');
   const hasSharkLoan = game.bills.some((b) => b.type === 'shark');
   const hasBankLoan = game.bills.some((b) => b.type === 'bank');
   const hasOverdueBills = game.bills.some((b) => b.daysOverdue > 0);
@@ -41,6 +65,151 @@ export const FinanceTab: React.FC<FinanceTabProps> = ({
 
   return (
     <div className="space-y-10 max-w-4xl pb-10">
+      {/* === 0. DELEGAÇÃO REAL — POLÍTICA FINANCEIRA AUTOMÁTICA (CFO) === */}
+      <section>
+        {hasCFO ? (
+          <div
+            className={`${theme.surfaceElevated} rounded-2xl p-6 space-y-5 ${
+              game.cfoPolicy.enabled ? 'ring-1 ring-[#30D158]/40' : ''
+            }`}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    game.cfoPolicy.enabled
+                      ? 'bg-[#30D158]/20 text-[#30D158]'
+                      : 'bg-white/5 text-[#EBEBF5]/60'
+                  }`}
+                >
+                  <ShieldCheck size={20} />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h3 className="text-lg font-semibold tracking-tight text-white">
+                      Política Financeira Automática (CFO)
+                    </h3>
+                    <span
+                      className={`text-xs font-medium ${
+                        game.cfoPolicy.enabled ? 'text-[#30D158]' : 'text-[#EBEBF5]/45'
+                      }`}
+                    >
+                      {game.cfoPolicy.enabled ? '· Tesouraria Ativa' : '· Pausada'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#EBEBF5]/60 mt-1 max-w-xl leading-relaxed">
+                    Seu CFO executa pagamentos no vencimento para evitar juros diários, sem nunca ultrapassar sua Reserva de Segurança.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={game.cfoPolicy.enabled}
+                aria-label="Ativar ou desativar política financeira automática do CFO"
+                onClick={() => onUpdateCfoPolicy({ enabled: !game.cfoPolicy.enabled })}
+                className={`relative w-12 h-7 rounded-full transition-colors duration-200 cursor-pointer shrink-0 outline-none ${
+                  game.cfoPolicy.enabled ? 'bg-[#30D158]' : 'bg-white/15'
+                }`}
+              >
+                <motion.span
+                  layout
+                  transition={springLayout}
+                  className={`block w-5 h-5 rounded-full bg-white shadow-md absolute top-1 ${
+                    game.cfoPolicy.enabled ? 'left-6' : 'left-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Modo de Pagamento */}
+            <div className="space-y-2.5 pt-4 border-t border-white/[0.08]">
+              <p className="text-xs font-medium text-white">Modo de Pagamento</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {CFO_MODES.map((mode) => {
+                  const isSelected = game.cfoPolicy.paymentMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => onUpdateCfoPolicy({ paymentMode: mode.id })}
+                      className={`p-4 rounded-xl text-left transition-all duration-200 outline-none flex items-start gap-3 cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#2C2C2E] ring-1 ring-[#30D158]/45'
+                          : 'bg-black/30 border border-white/[0.06] hover:bg-white/5 opacity-70'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full mt-0.5 border-2 flex items-center justify-center shrink-0 ${
+                          isSelected ? 'border-[#30D158]' : 'border-white/25'
+                        }`}
+                      >
+                        {isSelected && <div className="w-2 h-2 rounded-full bg-[#30D158]" />}
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-sm text-white mb-0.5">{mode.title}</h4>
+                        <p className="text-xs text-[#EBEBF5]/60 leading-relaxed">{mode.desc}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Reserva de Segurança (Slider) */}
+            <div className="space-y-2.5 pt-4 border-t border-white/[0.08]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                <label htmlFor="cfo-safety-reserve" className="font-medium text-white">
+                  Reserva de Segurança (Piso de Caixa)
+                </label>
+                <span className="font-semibold text-[#30D158]">
+                  {formatBRL(game.cfoPolicy.safetyReserve)}
+                </span>
+              </div>
+              <input
+                id="cfo-safety-reserve"
+                type="range"
+                min={0}
+                max={100000}
+                step={2500}
+                value={game.cfoPolicy.safetyReserve}
+                onChange={(e) =>
+                  onUpdateCfoPolicy({ safetyReserve: Number(e.target.value) })
+                }
+                className="w-full accent-[#30D158] cursor-pointer"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#EBEBF5]/55 tabular-nums">
+                <span>R$ 0</span>
+                <span>
+                  O CFO retém pagamentos e avisa na Caixa de Entrada se o saldo ficar abaixo de{' '}
+                  <strong className="text-white/85">
+                    {formatBRL(game.cfoPolicy.safetyReserve)}
+                  </strong>
+                  .
+                </span>
+                <span>R$ 100.000</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className={`${theme.surfaceElevated} rounded-2xl p-5 flex items-center justify-between gap-4 opacity-80`}>
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center shrink-0 text-[#EBEBF5]/50">
+                <Lock size={18} />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-white">
+                  Política Financeira Automática (Bloqueada)
+                </h3>
+                <p className="text-xs text-[#EBEBF5]/55 mt-0.5">
+                  Contrate um <strong className="text-white/80">CFO</strong> em Operações → Diretoria Executiva para automatizar pagamentos com proteção de Reserva de Segurança.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
       {/* === 1. CONTAS A PAGAR === */}
       <section>
         <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
